@@ -43,6 +43,11 @@ def load_session(db: Session, session_id: int) -> CourtSession:
     return session
 
 
+# Sets the isolation level. Must run before the first query in the transaction.
+def use_read_committed(db: Session) -> None:
+    db.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+
+
 # Rejects the request unless that student exists.
 def signed_in_user(db: Session, user_id: int) -> User:
     user = db.get(User, user_id)
@@ -54,8 +59,10 @@ def signed_in_user(db: Session, user_id: int) -> User:
 
 # Allows only the student who checked in to change this session.
 def owned_session(db: Session, session_id: int, user_id: int) -> CourtSession:
+    use_read_committed(db)
     signed_in_user(db, user_id)
-    session = db.get(CourtSession, session_id)
+    # Lock the row so a second End or Cancel waits, then sees the first one.
+    session = db.get(CourtSession, session_id, with_for_update=True)
 
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -71,7 +78,6 @@ def owned_session(db: Session, session_id: int, user_id: int) -> CourtSession:
 # Stops a second group from taking a court that is already in use.
 def ensure_court_is_free(db: Session, court_id: int) -> None:
     # Lock the court row so a second check-in waits, then sees this one.
-    db.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
     court = db.scalar(select(Court).where(Court.id == court_id).with_for_update())
 
     if court is None:
@@ -108,6 +114,7 @@ def start_session(
     x_user_id: int = Header(..., alias="X-User-Id"),
     db: Session = Depends(get_db),
 ) -> SessionRead:
+    use_read_committed(db)
     user = signed_in_user(db, x_user_id)
     ensure_court_is_free(db, data.court_id)
 

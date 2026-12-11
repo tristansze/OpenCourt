@@ -25,6 +25,9 @@ def create_user(data: UserCreate, db: Session = Depends(get_db)) -> User:
         raise HTTPException(status_code=400, detail="Enter your name.")
     if not email.endswith("@purdue.edu"):
         raise HTTPException(status_code=400, detail="Use a Purdue email.")
+    # Same limits as the VARCHAR columns in the users table.
+    if len(name) > 120 or len(email) > 255:
+        raise HTTPException(status_code=400, detail="That name or email is too long.")
     user = User(name=name, email=email)
     db.add(user)
     try:

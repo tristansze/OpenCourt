@@ -13,7 +13,8 @@ CREATE TABLE facilities (
 
 CREATE TABLE courts (
     id SERIAL PRIMARY KEY,
-    facier VARCHAR(40) NOT NULL,
+    facility_id INTEGER NOT NULL REFERENCES facilities (id) ON DELETE RESTRICT,
+    court_number VARCHAR(40) NOT NULL,
     CONSTRAINT uq_courts_facility_number UNIQUE (facility_id, court_number)
 );
 
@@ -35,15 +36,12 @@ CREATE TABLE session_players (
 );
 
 -- One open check-in per court
-CREATE UNIQUE INDEX uq_active_session_per_court
+CREATE UNIQUE INDEX one_open_session_per_court
     ON court_sessions (court_id)
     WHERE ended_at IS NULL;
 
--- Report date filter and the session list ordered by start time.
-CREATE INDEX ix_sessions_started_at ON court_sessions (started_at);
+-- Usage report filtered by date range
+CREATE INDEX sessions_by_start_time ON court_sessions (started_at);
 
--- Checks if this court is in use
-CREATE INDEX ix_sessions_court_started ON court_sessions (court_id, started_at);
-
--- Leaderboard for games per student
-CREATE INDEX ix_session_players_user ON session_players (user_id);
+-- Usage report filtered to one court and a date range
+CREATE INDEX sessions_by_court_and_start_time ON court_sessions (court_id, started_at);

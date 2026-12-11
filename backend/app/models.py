@@ -63,17 +63,18 @@ class CourtSession(Base):
             "ended_at IS NULL OR ended_at > started_at",
             name="ck_sessions_time_order",
         ),
-        # At most one group on a court at a time.
+        # At most one group on a court at a time. Also finds open check-ins for
+        # the Courts screen and the "is this court free?" check.
         Index(
-            "uq_active_session_per_court",
+            "one_open_session_per_court",
             "court_id",
             unique=True,
             postgresql_where=text("ended_at IS NULL"),
         ),
-        # Usage report date range, and the session list ordered by start time.
-        Index("ix_sessions_started_at", "started_at"),
-        # "Is this court in use?" and the report filtered to one court.
-        Index("ix_sessions_court_started", "court_id", "started_at"),
+        # Usage report filtered by date range.
+        Index("sessions_by_start_time", "started_at"),
+        # Usage report filtered to one court and a date range.
+        Index("sessions_by_court_and_start_time", "court_id", "started_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -102,7 +103,6 @@ class SessionPlayer(Base):
     __tablename__ = "session_players"
     __table_args__ = (
         UniqueConstraint("session_id", "user_id", name="uq_session_player"),
-        Index("ix_session_players_user", "user_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
